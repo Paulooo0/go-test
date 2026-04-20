@@ -1,0 +1,9 @@
+packages:
+  github.com/Paulooo0/go-test/internal/service/reportservice:
+    interfaces:
+      ReportService:
+        mockname: MockReportService
+
+inpackage: false
+testonly: false
+with-expecter: true
