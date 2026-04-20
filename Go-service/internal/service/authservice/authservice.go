@@ -21,6 +21,11 @@ type AuthTokens struct {
 	CSRFToken    string
 }
 
+type AuthServiceInterface interface {
+	GetTokens(username, password string) (AuthTokens, error)
+	GetToken(username, password string) (string, error)
+}
+
 type AuthService struct {
 	backendAPIURL string
 	logger        *slog.Logger
@@ -40,7 +45,6 @@ func (as *AuthService) GetTokens(username, password string) (AuthTokens, error) 
 	as.tokenMutex.Lock()
 	defer as.tokenMutex.Unlock()
 
-	// Return cached tokens if still valid
 	if as.tokens.AccessToken != "" && time.Now().Before(as.tokenExpiry) {
 		as.logger.Debug("using cached tokens")
 		return as.tokens, nil
@@ -58,7 +62,6 @@ func (as *AuthService) GetTokens(username, password string) (AuthTokens, error) 
 	return tokens, nil
 }
 
-// GetToken returns just the access token for backward compatibility
 func (as *AuthService) GetToken(username, password string) (string, error) {
 	tokens, err := as.GetTokens(username, password)
 	return tokens.AccessToken, err
@@ -102,7 +105,6 @@ func (as *AuthService) login(username, password string) (AuthTokens, time.Time, 
 		return AuthTokens{}, time.Time{}, fmt.Errorf("login failed with status %d", resp.StatusCode)
 	}
 
-	// Extract tokens from Set-Cookie headers
 	accessToken := extractToken(resp, "accessToken")
 	refreshToken := extractToken(resp, "refreshToken")
 	csrfToken := extractToken(resp, "csrfToken")
@@ -140,4 +142,3 @@ func extractToken(resp *http.Response, tokenName string) string {
 	}
 	return ""
 }
-

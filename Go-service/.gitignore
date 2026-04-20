@@ -1,0 +1,2 @@
+# i'm not using for didatic pourposes, here must have bin/*, .env, report.pdf, and similars
+# the project was setuped to just use make run and try the cURL commands in MANUAL_TEST.md

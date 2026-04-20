@@ -20,11 +20,11 @@ type StudentHandler struct {
 	backendAPIURL string
 	username      string
 	password      string
-	authService   *authservice.AuthService
+	authService   authservice.AuthServiceInterface
 	reportService reportservice.ReportService
 }
 
-func NewStudentHandler(logger *slog.Logger, backendAPIURL, username, password string, authService *authservice.AuthService, reportService reportservice.ReportService) *StudentHandler {
+func NewStudentHandler(logger *slog.Logger, backendAPIURL, username, password string, authService authservice.AuthServiceInterface, reportService reportservice.ReportService) *StudentHandler {
 	return &StudentHandler{
 		logger:        logger,
 		backendAPIURL: backendAPIURL,

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -10,10 +11,34 @@ import (
 	"testing"
 
 	"github.com/Paulooo0/go-test/internal/domain/entity"
+	"github.com/Paulooo0/go-test/internal/service/authservice"
 	"github.com/Paulooo0/go-test/internal/service/reportservice"
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 )
+
+// MockAuthService for testing
+type MockAuthService struct {
+	shouldFail bool
+}
+
+func (m *MockAuthService) GetTokens(username, password string) (authservice.AuthTokens, error) {
+	if m.shouldFail {
+		return authservice.AuthTokens{}, fmt.Errorf("mock auth failed")
+	}
+	return authservice.AuthTokens{
+		AccessToken:  "mock-access-token",
+		RefreshToken: "mock-refresh-token",
+		CSRFToken:    "mock-csrf-token",
+	}, nil
+}
+
+func (m *MockAuthService) GetToken(username, password string) (string, error) {
+	if m.shouldFail {
+		return "", fmt.Errorf("mock auth failed")
+	}
+	return "mock-access-token", nil
+}
 
 func TestGetStudentReport_Success(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
@@ -39,7 +64,8 @@ func TestGetStudentReport_Success(t *testing.T) {
 	defer testBackend.Close()
 
 	reportService := reportservice.NewReportService(logger)
-	handler := NewStudentHandler(logger, testBackend.URL, reportService)
+	mockAuth := &MockAuthService{}
+	handler := NewStudentHandler(logger, testBackend.URL, "admin@test.com", "password", mockAuth, reportService)
 
 	router := chi.NewRouter()
 	router.Get("/api/v1/students/{id}/report", handler.GetStudentReport)
@@ -58,7 +84,8 @@ func TestGetStudentReport_Success(t *testing.T) {
 func TestGetStudentReport_InvalidStudentID(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	reportService := reportservice.NewReportService(logger)
-	handler := NewStudentHandler(logger, "http://localhost:5007", reportService)
+	mockAuth := &MockAuthService{}
+	handler := NewStudentHandler(logger, "http://localhost:5007", "admin@test.com", "password", mockAuth, reportService)
 
 	router := chi.NewRouter()
 	router.Get("/api/v1/students/{id}/report", handler.GetStudentReport)
@@ -84,7 +111,8 @@ func TestGetStudentReport_StudentNotFound(t *testing.T) {
 	defer testBackend.Close()
 
 	reportService := reportservice.NewReportService(logger)
-	handler := NewStudentHandler(logger, testBackend.URL, reportService)
+	mockAuth := &MockAuthService{}
+	handler := NewStudentHandler(logger, testBackend.URL, "admin@test.com", "password", mockAuth, reportService)
 
 	router := chi.NewRouter()
 	router.Get("/api/v1/students/{id}/report", handler.GetStudentReport)
@@ -106,7 +134,8 @@ func TestGetStudentReport_BackendError(t *testing.T) {
 	defer testBackend.Close()
 
 	reportService := reportservice.NewReportService(logger)
-	handler := NewStudentHandler(logger, testBackend.URL, reportService)
+	mockAuth := &MockAuthService{}
+	handler := NewStudentHandler(logger, testBackend.URL, "admin@test.com", "password", mockAuth, reportService)
 
 	router := chi.NewRouter()
 	router.Get("/api/v1/students/{id}/report", handler.GetStudentReport)
@@ -135,7 +164,8 @@ func TestFetchStudent_Success(t *testing.T) {
 	defer testBackend.Close()
 
 	reportService := reportservice.NewReportService(logger)
-	handler := NewStudentHandler(logger, testBackend.URL, reportService)
+	mockAuth := &MockAuthService{}
+	handler := NewStudentHandler(logger, testBackend.URL, "admin@test.com", "password", mockAuth, reportService)
 
 	student, err := handler.fetchStudent("1")
 
@@ -154,7 +184,8 @@ func TestFetchStudent_NotFound(t *testing.T) {
 	defer testBackend.Close()
 
 	reportService := reportservice.NewReportService(logger)
-	handler := NewStudentHandler(logger, testBackend.URL, reportService)
+	mockAuth := &MockAuthService{}
+	handler := NewStudentHandler(logger, testBackend.URL, "admin@test.com", "password", mockAuth, reportService)
 
 	student, err := handler.fetchStudent("99999")
 
@@ -172,7 +203,8 @@ func TestFetchStudent_InvalidJSON(t *testing.T) {
 	defer testBackend.Close()
 
 	reportService := reportservice.NewReportService(logger)
-	handler := NewStudentHandler(logger, testBackend.URL, reportService)
+	mockAuth := &MockAuthService{}
+	handler := NewStudentHandler(logger, testBackend.URL, "admin@test.com", "password", mockAuth, reportService)
 
 	student, err := handler.fetchStudent("1")
 
@@ -183,7 +215,8 @@ func TestFetchStudent_InvalidJSON(t *testing.T) {
 func TestErrorResponse(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	reportService := reportservice.NewReportService(logger)
-	handler := NewStudentHandler(logger, "http://localhost:5007", reportService)
+	mockAuth := &MockAuthService{}
+	handler := NewStudentHandler(logger, "http://localhost:5007", "admin@test.com", "password", mockAuth, reportService)
 
 	w := httptest.NewRecorder()
 	handler.errorResponse(w, http.StatusBadRequest, "Test error message")

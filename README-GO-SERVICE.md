@@ -89,48 +89,77 @@ go test -v ./...
 # Expected: 12/12 tests passing
 ```
 
-### Endpoint Testing
+### Integration Testing
+
+**Automated test script:**
+```bash
+bash test-integration.sh
+```
+
+**Manual testing:**
+
+The Go service authenticates automatically using credentials from `.env`. It handles all JWT token management internally.
 
 ```bash
-# 1. Health check
-curl -i http://localhost:8080/health
+# 1. Start all services (in separate terminals)
+Terminal 1: cd backend && npm start
+Terminal 2: cd Go-service && go run ./cmd/server/main.go
 
-# 2. Generate PDF report
-curl -i http://localhost:8080/api/v1/students/1/report -o report.pdf
+# 2. Test the endpoint (no manual auth needed)
+curl -i http://localhost:8080/api/v1/students/2/report -o report.pdf
 
-# 3. Verify PDF
+# 3. Verify PDF was created
 file report.pdf
 
 # 4. Test error cases
-curl -i http://localhost:8080/api/v1/students/invalid/report    # 400
-curl -i http://localhost:8080/api/v1/students/99999/report      # 404
+curl -i http://localhost:8080/api/v1/students/invalid/report    # 400 Bad Request
+curl -i http://localhost:8080/api/v1/students/99999/report      # 404 Not Found
 ```
+
+**Backend credentials (seeded in database):**
+- Email: `admin@school-admin.com`
+- Password: `3OU4zn3q6Zh9`
+- Role: Admin
+
+These are automatically loaded from `.env` by the Go service.
 
 ## 🔧 Configuration
 
 ### Environment Variables
 
+All configuration uses `.env` file in `Go-service/` directory:
+
 ```bash
-# Go Service
-BACKEND_API_URL=http://localhost:5007   # Backend API URL
+# Server Configuration
 SERVER_PORT=:8080                       # Service port
 HTTP_TIMEOUT=10                         # Request timeout (seconds)
 MAX_IDLE_CONNS=100                      # Connection pool size
 MAX_OPEN_CONNS=100                      # Max open connections
+
+# Backend API Configuration
+BACKEND_API_URL=http://localhost:5007   # Backend API URL
+BACKEND_USERNAME=admin@school-admin.com # Auto-login username
+BACKEND_PASSWORD=3OU4zn3q6Zh9          # Auto-login password
 ```
 
 ### Create `.env` file
 
 ```bash
 cd Go-service
-cat > .env << EOF
+cp .env.example .env  # or create manually:
+
+cat > .env << 'EOF'
 SERVER_PORT=:8080
 HTTP_TIMEOUT=10
 MAX_IDLE_CONNS=100
 MAX_OPEN_CONNS=100
 BACKEND_API_URL=http://localhost:5007
+BACKEND_USERNAME=admin@school-admin.com
+BACKEND_PASSWORD=3OU4zn3q6Zh9
 EOF
 ```
+
+**Note:** The `.env` file is not committed to git. It's local-only for security.
 
 ## 📂 Project Structure
 
@@ -259,8 +288,30 @@ npm --version
 # Check dependencies
 npm install
 
+# Check database is running and seeded
+docker compose ps
+docker exec -T school_mgmt_db psql -U postgres -d school_mgmt -c "SELECT COUNT(*) FROM users;"
+
 # Try running with debug
-npm start -- --debug
+npm start
+```
+
+### Backend Endpoint Hanging
+
+If `curl http://localhost:5007/api/v1/students/2` hangs:
+
+```bash
+# Kill Node process
+pkill -f "node ./src/server.js"
+
+# Restart database
+docker compose restart
+
+# Verify database connectivity
+docker exec -T school_mgmt_db psql -U postgres -d school_mgmt -c "SELECT 1;"
+
+# Restart backend
+cd backend && npm start
 ```
 
 ### Go Service Returning 500
@@ -300,26 +351,32 @@ go test -v ./internal/handler
 ## 🚀 Quick Start (Copy-Paste)
 
 ```bash
-# Terminal 1: Start Database
+# Terminal 1: Start Database (one time only)
 cd /home/pauloh/code/assignment
 docker compose up -d
-docker exec -i school_mgmt_db psql -U postgres -d school_mgmt < seed_db/tables.sql
-docker exec -i school_mgmt_db psql -U postgres -d school_mgmt < seed_db/seed-db.sql
+bash setup-db.sh
 
 # Terminal 2: Start Backend
 cd backend
 npm install
 npm start
+# Should output: "Server running on port 5007"
 
 # Terminal 3: Start Go Service
 cd Go-service
-export BACKEND_API_URL=http://localhost:5007
-make run
+go run ./cmd/server/main.go
+# Should output: "Starting server on :8080"
 
-# Terminal 4: Test
-curl http://localhost:8080/health
-curl -i http://localhost:8080/api/v1/students/1/report -o report.pdf
+# Terminal 4: Run Tests
+cd Go-service
 go test -v ./...
+# Expected: 12/12 tests passing
+
+# Terminal 5: Manual Testing
+bash test-integration.sh
+# Or manually:
+curl -i http://localhost:8080/api/v1/students/2/report -o report.pdf
+file report.pdf
 ```
 
 ## 📞 Support
